@@ -1,0 +1,14 @@
+Note: All the code is for Windows
+
+# virtual environment
+
+python -m venv .venv
+.venv/Scripts/activate
+
+# installing pygame
+
+pip install pygame-ce 
+
+# installing pygbag
+
+pip install pygbag
