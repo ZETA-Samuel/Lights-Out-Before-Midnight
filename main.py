@@ -36,6 +36,10 @@ three = pygame.transform.scale(three,(100,100))
 four = pygame.transform.scale(four,(100,100))
 seven = pygame.transform.scale(seven, (100,100))
 
+# clockwise degrees needed to make each lit image match its unlit one
+three = pygame.transform.rotate(three, -270)   # lit corner
+four = pygame.transform.rotate(four, -270)   # lit straight
+
 c = 0
 r = 0
 
@@ -47,17 +51,42 @@ row,col = 0,0
 # for L-shaped
 l_shape = ['right','down','left','up']
 
-# TILES,ROWS,COLS = 100,5,5
-images = [one,two]
-tiles = []
-for x in range(0, width, 100):
-    for y in range(0, height, 100):
-        image =  random.choice(images) # pygame.transform.rotate(random.choice(images), random.choice([0, 90, 180, 270]))
-        tiles.append([image, image.get_rect(topleft=(x,y))])
+TILE,COLS,ROWS = 100,8,6
+UP, RIGHT, DOWN, LEFT = 0,1,2,3
+STEPS = [(0,-1), (1,0),(0,1),(-1,0)]  # (x,y) for each side
 
-images.append(three)
-images.append(four)
-print(images)
+# name : (unpowered image, powered image, open sides)
+
+SHAPES = {
+    'corner': (one, three, [RIGHT,DOWN]),
+    'straight': (two, four, (UP, DOWN)), 
+}
+
+SOURCE = (0,0)
+SOURCE_SIDES = {RIGHT}
+
+# (col, row): [shape name, quarter turns]
+tiles = {(x,y): [random.choice(list(SHAPES)), random.randrange(4)] for x in range(COLS) for y in range(ROWS)}
+
+def open_sides(pos):
+    if pos == SOURCE:
+        return SOURCE_SIDES
+
+    name, turns = tiles[pos]
+    return {(side + turns) % 4 for side in SHAPES[name][2]}
+
+def find_powered():
+    powered, todo = {SOURCE},[SOURCE]
+    while todo:
+        x,y = todo.pop()
+        for side in open_sides((x,y)):
+            dx, dy = STEPS[side]
+            nxt = (x + dx, y + dy)
+            # the neighbour must have wire facing back
+            if nxt in tiles and nxt not in powered and (side + 2) % 4 in open_sides(nxt):
+                powered.add(nxt)
+                todo.append(nxt)
+    return powered
 
 running = True
 while running:
@@ -71,20 +100,28 @@ while running:
             running = False
 
         if event.type == pygame.MOUSEBUTTONDOWN:
-            for tile in tiles:
-                if tile[1].collidepoint(event.pos):
-                    tile[0] = pygame.transform.rotate(tile[0], -90)
-                    print(f"x:{tile[1].x}     y:{tile[1].y}")
+            pos = (event.pos[0] // TILE, event.pos[1] // TILE)
+            if pos in tiles and pos != SOURCE:
+                tiles[pos][1] = (tiles[pos][1] + 1) % 4
 
             
     text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
 
     
 
-    for image, rect in tiles:
-        screen.blit(image, rect)
-        screen.blit(seven,(0,0))
-        pygame.draw.rect(screen, 'black', rect, 1)
+    powered = find_powered()
+    for (x,y), (name,turns) in tiles.items():
+        rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
+        if (x,y) == SOURCE:
+            screen.blit(seven, rect)
+        else:
+            off, on, _ = SHAPES[name]
+            image = on if  (x,y) in powered else off
+            screen.blit(pygame.transform.rotate(image, -90 * turns), rect)
+        pygame.draw.rect(screen, 'black', rect, 1) 
+        for side in open_sides((x,y)):
+            dx,dy = STEPS[side]
+            # pygame.draw.line(screen, 'red', rect.center, (rect.centerx + dx * 50, rect.centery + dy * 50), 4)
 
     pygame.display.update()
 
