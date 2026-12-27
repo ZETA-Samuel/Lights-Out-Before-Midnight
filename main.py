@@ -1,3 +1,4 @@
+import asyncio
 import pygame
 import random
 from levels import load_level, BASE 
@@ -10,7 +11,6 @@ width, height = 800, 600
 
 screen = pygame.display.set_mode((width,height))
 pygame.display.set_caption('Lights Out B4 Mid-Night')
-start_time = pygame.time.get_ticks()
 clock = pygame.time.Clock()
 
 # bg color
@@ -20,7 +20,7 @@ bg = 'white'
 rect_1 = pygame.Rect((width/2)-30,(height/2)-15,60,30)
 
 # fonts
-stat_font = pygame.font.SysFont('comic sans', 20)
+stat_font = pygame.font.Font(None, 20)
 
 # importing images
 home_page = pygame.image.load('assets/home_page.png')
@@ -100,61 +100,67 @@ def find_powered():
                 todo.append(nxt)
     return powered
 
-solved = False
-running = True
-while running:
-    dt = clock.tick(60)/1000
-    current_time = pygame.time.get_ticks()
-    elapsed_time = (current_time - start_time)/1000
-    screen.fill(bg)
+async def main():
+    global level,tiles
+    solved = False
+    running = True
+    start_time = pygame.time.get_ticks()
+    while running:
+        dt = clock.tick(60)/1000
+        current_time = pygame.time.get_ticks()
+        elapsed_time = (current_time - start_time)/1000
+        screen.fill(bg)
 
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
 
-        if event.type == pygame.MOUSEBUTTONDOWN and not solved:
-            pos = (event.pos[0] // TILE, event.pos[1] // TILE)
-            if pos in tiles and tiles[pos][0] != 'source':
-                tiles[pos][1] = (tiles[pos][1] + 1) % 4
+            if event.type == pygame.MOUSEBUTTONDOWN and not solved:
+                pos = (event.pos[0] // TILE, event.pos[1] // TILE)
+                if pos in tiles and tiles[pos][0] != 'source':
+                    tiles[pos][1] = (tiles[pos][1] + 1) % 4
 
-                # level is solved when every arrow is powered
-                lit = find_powered()
-                if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
-                   solved = True
+                    # level is solved when every arrow is powered
+                    lit = find_powered()
+                    if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
+                        solved = True
 
-        if event.type == pygame.KEYDOWN and solved:
-            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                if level < LEVELS:
-                    level += 1
-                    tiles = load_level(f'levels/level{level}.tmj', level)
-                    solved = False
-                else:
-                    running = False
+            if event.type == pygame.KEYDOWN and solved:
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    if level < LEVELS:
+                        level += 1
+                        tiles = load_level(f'levels/level{level}.tmj', level)
+                        solved = False
+                    else:
+                        running = False
 
-            
-    text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
+                
+        text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
 
-    
+        
 
-    powered = find_powered()
-    for (x,y), (name,turns) in tiles.items():
-        rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
-        off, on = SHAPES[name]
-        image = on if (x, y) in powered else off
-        screen.blit(pygame.transform.rotate(image, -90 * turns), rect)
+        powered = find_powered()
+        for (x,y), (name,turns) in tiles.items():
+            rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
+            off, on = SHAPES[name]
+            image = on if (x, y) in powered else off
+            screen.blit(pygame.transform.rotate(image, -90 * turns), rect)
 
-        pygame.draw.rect(screen, 'black', rect, 1) 
+            pygame.draw.rect(screen, 'black', rect, 1) 
 
-    screen.blit(text, (5,575))
+        screen.blit(text, (5,575))
 
-    if solved:
-        if level < LEVELS:
-            message = f"LEVEL {level} complete! Press Enter to continue"
-        else:
-            message = "All levels complete! Enter to quit"
-        prompt = stat_font.render(message, True, 'white', 'black')
-        screen.blit(prompt, prompt.get_rect(center=(width // 2, height // 2)))
+        if solved:
+            if level < LEVELS:
+                message = f"LEVEL {level} complete! Press Enter to continue"
+            else:
+                message = "All levels complete! Enter to quit"
+            prompt = stat_font.render(message, True, 'white', 'black')
+            screen.blit(prompt, prompt.get_rect(center=(width // 2, height // 2)))
 
-    pygame.display.update()
+        pygame.display.update()
+        await asyncio.sleep(0)
 
-pygame.quit()
+    pygame.quit()
+
+asyncio.run(main())
