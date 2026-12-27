@@ -100,6 +100,7 @@ def find_powered():
                 todo.append(nxt)
     return powered
 
+solved = False
 running = True
 while running:
     dt = clock.tick(60)/1000
@@ -111,7 +112,7 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
-        if event.type == pygame.MOUSEBUTTONDOWN:
+        if event.type == pygame.MOUSEBUTTONDOWN and not solved:
             pos = (event.pos[0] // TILE, event.pos[1] // TILE)
             if pos in tiles and tiles[pos][0] != 'source':
                 tiles[pos][1] = (tiles[pos][1] + 1) % 4
@@ -119,11 +120,16 @@ while running:
                 # level is solved when every arrow is powered
                 lit = find_powered()
                 if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
-                    if level < LEVELS:
-                        level += 1
-                        tiles = load_level(f'levels/level{level}.tmj', level)
-                    else:
-                        running = False
+                   solved = True
+
+        if event.type == pygame.KEYDOWN and solved:
+            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                if level < LEVELS:
+                    level += 1
+                    tiles = load_level(f'levels/level{level}.tmj', level)
+                    solved = False
+                else:
+                    running = False
 
             
     text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
@@ -140,6 +146,14 @@ while running:
         pygame.draw.rect(screen, 'black', rect, 1) 
 
     screen.blit(text, (5,575))
+
+    if solved:
+        if level < LEVELS:
+            message = f"LEVEL {level} complete! Press Enter to continue"
+        else:
+            message = "All levels complete! Enter to quit"
+        prompt = stat_font.render(message, True, 'white', 'black')
+        screen.blit(prompt, prompt.get_rect(center=(width // 2, height // 2)))
 
     pygame.display.update()
 
