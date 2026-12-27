@@ -1,5 +1,7 @@
 import pygame
 import random
+from levels import load_level, BASE 
+
 
 pygame.init()
 
@@ -40,6 +42,8 @@ seven = pygame.transform.scale(seven, (100,100))
 three = pygame.transform.rotate(three, -270)   # lit corner
 four = pygame.transform.rotate(four, -270)   # lit straight
 
+
+
 c = 0
 r = 0
 
@@ -55,34 +59,42 @@ TILE,COLS,ROWS = 100,8,6
 UP, RIGHT, DOWN, LEFT = 0,1,2,3
 STEPS = [(0,-1), (1,0),(0,1),(-1,0)]  # (x,y) for each side
 
-# name : (unpowered image, powered image, open sides)
+def img(file):
+    image = pygame.image.load(f'assets/{file}').convert_alpha()
+    return pygame.transform.scale(image, (TILE, TILE))
 
+# name : (unpowered image, powered image)
 SHAPES = {
-    'corner': (one, three, [RIGHT,DOWN]),
-    'straight': (two, four, (UP, DOWN)), 
+    'source': (seven, seven),
+    'corner': (one, three),
+    'straight': (two, four),
+    'tee': (img('TEE_OFF.png'), img('TEE_ON.png')),
+    'cross': (img('CROSS_OFF.png'), img('CROSS_ON.png')),
+    'end': (img('END_OFF.png'), img('END_ON.png')),
+    'empty': (img('empty.png'), img('empty.png')),
 }
 
-SOURCE = (0,0)
-SOURCE_SIDES = {RIGHT}
-
-# (col, row): [shape name, quarter turns]
-tiles = {(x,y): [random.choice(list(SHAPES)), random.randrange(4)] for x in range(COLS) for y in range(ROWS)}
+LEVELS = 11
+level = 1
+tiles = load_level(f'levels/level{level}.tmj', level)
 
 def open_sides(pos):
-    if pos == SOURCE:
-        return SOURCE_SIDES
 
     name, turns = tiles[pos]
-    return {(side + turns) % 4 for side in SHAPES[name][2]}
+    return {(side + turns) % 4 for side in BASE[name]}
 
 def find_powered():
-    powered, todo = {SOURCE},[SOURCE]
+    todo = [pos for pos, (name, _) in tiles.items() if name == 'source']
+    powered = set(todo)
     while todo:
+
         x,y = todo.pop()
         for side in open_sides((x,y)):
             dx, dy = STEPS[side]
             nxt = (x + dx, y + dy)
+
             # the neighbour must have wire facing back
+
             if nxt in tiles and nxt not in powered and (side + 2) % 4 in open_sides(nxt):
                 powered.add(nxt)
                 todo.append(nxt)
@@ -101,8 +113,17 @@ while running:
 
         if event.type == pygame.MOUSEBUTTONDOWN:
             pos = (event.pos[0] // TILE, event.pos[1] // TILE)
-            if pos in tiles and pos != SOURCE:
+            if pos in tiles and tiles[pos][0] != 'source':
                 tiles[pos][1] = (tiles[pos][1] + 1) % 4
+
+                # level is solved when every arrow is powered
+                lit = find_powered()
+                if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
+                    if level < LEVELS:
+                        level += 1
+                        tiles = load_level(f'levels/level{level}.tmj', level)
+                    else:
+                        running = False
 
             
     text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
@@ -112,16 +133,13 @@ while running:
     powered = find_powered()
     for (x,y), (name,turns) in tiles.items():
         rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
-        if (x,y) == SOURCE:
-            screen.blit(seven, rect)
-        else:
-            off, on, _ = SHAPES[name]
-            image = on if  (x,y) in powered else off
-            screen.blit(pygame.transform.rotate(image, -90 * turns), rect)
+        off, on = SHAPES[name]
+        image = on if (x, y) in powered else off
+        screen.blit(pygame.transform.rotate(image, -90 * turns), rect)
+
         pygame.draw.rect(screen, 'black', rect, 1) 
-        for side in open_sides((x,y)):
-            dx,dy = STEPS[side]
-            # pygame.draw.line(screen, 'red', rect.center, (rect.centerx + dx * 50, rect.centery + dy * 50), 4)
+
+    screen.blit(text, (5,575))
 
     pygame.display.update()
 
