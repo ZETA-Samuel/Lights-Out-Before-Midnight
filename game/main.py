@@ -2,6 +2,7 @@ import asyncio
 import pygame
 import random
 from levels import load_level, BASE 
+from ui import Menu
 
 
 pygame.init()
@@ -102,18 +103,27 @@ def find_powered():
 
 async def main():
     global level, tiles
+    menu = Menu(LEVELS)
     solved = False
     running = True
-    start_time = pygame.time.get_ticks()
+    elapsed_time = 0
     while running:
         dt = clock.tick(60)/1000
-        current_time = pygame.time.get_ticks()
-        elapsed_time = (current_time - start_time)/1000
+        if not menu.frozen:
+            elapsed_time += dt
         screen.fill(bg)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+
+            used = menu.handle(event)
+            if used:
+                if used is not True:    # a level was picked
+                    level = used
+                    tiles = load_level(f'levels/level{level}.tmj',level)
+                    solved = False
+                continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and not solved:
                 pos = (event.pos[0] // TILE, event.pos[1] // TILE)
@@ -124,6 +134,7 @@ async def main():
                     lit = find_powered()
                     if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
                         solved = True
+                        menu.complete(level)
 
             if event.type == pygame.KEYDOWN and solved:
                 if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
@@ -157,6 +168,9 @@ async def main():
                 message = "All levels complete! Enter to quit"
             prompt = stat_font.render(message, True, 'white', 'black')
             screen.blit(prompt, prompt.get_rect(center=(width // 2, height // 2)))
+
+        ends = [p for p, (name, _) in tiles.items() if name == 'end']
+        menu.draw(screen, sum(p in powered for p in ends), len(ends))
 
         
         pygame.display.update()
