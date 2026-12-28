@@ -20,7 +20,7 @@ This game was an idea of mine as I hadn't made a puzzle game, yet. So, it was so
 - The map wasn't hard-coded like my other older games and were designed and imported from Tiled so adding more levels is like a piece of cake
 
 ## DEMO
-Here, you can try the game for yourself in the browser:
+Here, you can try the game for yourself in the browser: https://zeta-samuel.itch.io/lights-out-before-midnight
 
 #### SOLUTION
 Some level might be difficult to solve so I have also provided solution to all and every level:

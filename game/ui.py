@@ -1,4 +1,3 @@
-import os
 import sys
 import webbrowser
 import pygame
@@ -18,17 +17,22 @@ class Menu:
         self.completed = set()
         self.note = ''
 
-        self.has_music = False
         self.music_on = True
-        if os.path.exists('music/progress.ogg'):
-            pygame.mixer.music.load('music/progress.ogg')
-            pygame.mixer.music.play(-1)
-            self.has_music = True
+        self.sounds = {n: pygame.mixer.Sound(f'music/{n}.ogg') for n in ('button','complete','start')}
 
         self.panel = pygame.Rect(120,100,560,400)
         names = ['play', 'music', 'levels', 'awards','web']
         self.buttons = {n: pygame.Rect(160 + i * 104, 210, 64, 64) for i, n in enumerate(names)}
         self.level_boxes = {n: pygame.Rect(180 + (n - 1) % 6 * 76, 210 + (n - 1) // 6 * 90, 64, 64) for n in range(1, levels + 1)}
+
+    def sound(self, name):
+        self.sounds[name].play()
+
+    def music(self, name):
+        pygame.mixer.music.load(f'music/{name}.ogg')
+        pygame.mixer.music.play(-1)
+        if not self.music_on:
+            pygame.mixer.music.pause()
 
     @property
     def frozen(self):
@@ -57,10 +61,14 @@ class Menu:
         if not self.open or event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return True
 
+        if self.page == 'main' and any(r.collidepoint(event.pos) for r in self.buttons.values()):
+            self.sound('button')
+
         if self.page == 'levels':
             for n, box in self.level_boxes.items():
                 if box.collidepoint(event.pos) and n <= self.unlocked:
                     self.open = self.paused = False
+                    self.sound('button')
                     return n
         elif self.page == 'main':
             clicked = next((n for n, r in self.buttons.items() if r.collidepoint(event.pos)), None)
@@ -71,14 +79,11 @@ class Menu:
                 if not self.paused:
                     self.open = False
             elif clicked == 'music':
-                if self.has_music:
-                    self.music_on = not self.music_on
-                    if self.music_on:
-                        pygame.mixer.music.unpause()
-                    else:
-                        pygame.mixer.music.pause()
+                self.music_on = not self.music_on
+                if self.music_on:
+                    pygame.mixer.music.unpause()
                 else:
-                    self.note = 'Add music/progress.ogg to hear music'
+                    pygame.mixer.music.pause()
 
             elif clicked in ('levels', 'awards'):
                 self.page = clicked

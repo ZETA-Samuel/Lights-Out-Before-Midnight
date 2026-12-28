@@ -1,6 +1,7 @@
 import asyncio
+import os
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import pygame
-import random
 from levels import load_level, BASE 
 from ui import Menu
 
@@ -16,9 +17,6 @@ clock = pygame.time.Clock()
 
 # bg color
 bg = 'white'
-
-# rects
-rect_1 = pygame.Rect((width/2)-30,(height/2)-15,60,30)
 
 # fonts
 stat_font = pygame.font.Font(None, 20)
@@ -43,18 +41,6 @@ seven = pygame.transform.scale(seven, (100,100))
 three = pygame.transform.rotate(three, -270)   # lit corner
 four = pygame.transform.rotate(four, -270)   # lit straight
 
-
-
-c = 0
-r = 0
-
-row,col = 0,0
-# one_rect = one.get_rect(topleft=(r,c))
-
-# orientation 
-
-# for L-shaped
-l_shape = ['right','down','left','up']
 
 TILE,COLS,ROWS = 100,8,6
 UP, RIGHT, DOWN, LEFT = 0,1,2,3
@@ -107,8 +93,65 @@ async def main():
     solved = False
     running = True
     elapsed_time = 0
+    in_lobby = True
+    in_help = False
+    in_end = False
+    help_image = pygame.transform.scale(pygame.image.load('assets/how_to_play.png').convert_alpha(), (width,height))
+    end_image = pygame.transform.scale(pygame.image.load('assets/end_of_game.png').convert_alpha(), (width, height))
+    play_button = pygame.Rect(0,0,200,60)
+    play_button.center = (width // 2, 500)
+    menu.music('level')   # lobby music
+
     while running:
         dt = clock.tick(60)/1000
+
+        if in_lobby:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                clicked = event.type == pygame.MOUSEBUTTONDOWN and play_button.collidepoint(event.pos)
+                entered = event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN
+                if clicked or entered:
+                    in_lobby = False
+                    in_help = True
+                    menu.sound('button')
+                    break
+
+
+            screen.blit(home_page, (0,0))
+            pygame.draw.rect(screen, 'black', play_button, border_radius=12)
+            label = menu.font.render('PLAY', True, 'white')
+            screen.blit(label, label.get_rect(center=play_button.center))
+            pygame.display.update()
+            await asyncio.sleep(0)
+            continue
+
+        if in_help or in_end:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+
+                clicked = event.type == pygame.MOUSEBUTTONDOWN 
+                entered = event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN
+                if clicked or entered:
+
+                    menu.sound('button')
+                    if in_help:
+                        in_help = False
+                        menu.sound('start')
+                        menu.music('progress')
+                    else:
+                        in_end = False
+                        in_lobby = True
+                        menu.music('level')
+                    break
+
+            screen.blit(help_image if in_help else end_image, (0,0))
+            pygame.display.update()
+            await asyncio.sleep(0)
+            continue
+
+
         if not menu.frozen:
             elapsed_time += dt
         screen.fill(bg)
@@ -129,12 +172,14 @@ async def main():
                 pos = (event.pos[0] // TILE, event.pos[1] // TILE)
                 if pos in tiles and tiles[pos][0] != 'source':
                     tiles[pos][1] = (tiles[pos][1] + 1) % 4
+                    menu.sound('button')
 
                     # level is solved when every arrow is powered
                     lit = find_powered()
                     if all(p in lit for p, (name,_) in tiles.items() if name == 'end'):
                         solved = True
                         menu.complete(level)
+                        menu.sound('complete')
 
             if event.type == pygame.KEYDOWN and solved:
                 if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
@@ -143,7 +188,12 @@ async def main():
                         tiles = load_level(f'levels/level{level}.tmj', level)
                         solved = False
                     else:
-                        running = False
+                        level = 1
+                        tiles = load_level(f'levels/level{level}.tmj', level)
+                        solved = False
+                        elapsed_time = 0
+                        in_end = True
+                        break
 
                 
         text = stat_font.render(f"Timer: {elapsed_time:.2f}",True,(0,0,0))
@@ -165,7 +215,7 @@ async def main():
             if level < LEVELS:
                 message = f"LEVEL {level} complete! Press Enter to continue"
             else:
-                message = "All levels complete! Enter to quit"
+                message = "All levels complete! Press Enter"
             prompt = stat_font.render(message, True, 'white', 'black')
             screen.blit(prompt, prompt.get_rect(center=(width // 2, height // 2)))
 
